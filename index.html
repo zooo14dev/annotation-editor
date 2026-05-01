@@ -1,0 +1,2267 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <title>番号配置エディタ</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+        background: #e8e8ed;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* ── ツールバー ── */
+      #toolbar {
+        background: white;
+        border-bottom: 1px solid #d2d2d7;
+        padding: 10px 16px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+      #toolbar h1 {
+        font-size: 14px;
+        font-weight: 700;
+        margin-right: 4px;
+      }
+      .btn {
+        padding: 6px 13px;
+        border: none;
+        border-radius: 7px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .btn-blue {
+        background: #0071e3;
+        color: white;
+      }
+      .btn-blue:hover:not(:disabled) {
+        background: #0077ed;
+      }
+      .btn-green {
+        background: #34c759;
+        color: white;
+      }
+      .btn-green:hover:not(:disabled) {
+        background: #30d158;
+      }
+      .btn-orange {
+        background: #ff9500;
+        color: white;
+      }
+      .btn-orange:hover:not(:disabled) {
+        background: #ff9f0a;
+      }
+      .btn-teal {
+        background: #30b0c7;
+        color: white;
+      }
+      .btn-teal:hover:not(:disabled) {
+        background: #28a4b8;
+      }
+      .btn-gray {
+        background: #f5f5f7;
+        border: 1px solid #d2d2d7;
+      }
+      .btn-gray:hover:not(:disabled) {
+        background: #e8e8ed;
+      }
+      .btn-purple {
+        background: #af52de;
+        color: white;
+      }
+      .btn-purple:hover:not(:disabled) {
+        background: #9b44c8;
+      }
+      .sep {
+        width: 1px;
+        height: 20px;
+        background: #d2d2d7;
+      }
+      .hint {
+        font-size: 11px;
+        color: #6e6e73;
+      }
+      .save-dest-group {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .save-dest-row {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 11px;
+        color: #6e6e73;
+      }
+      .save-dest-row .btn {
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 500;
+        background: #f5f5f7;
+        border: 1px solid #d2d2d7;
+        border-radius: 5px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .save-dest-row .btn:hover {
+        background: #e8e8ed;
+      }
+      .save-folder-name {
+        max-width: 160px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: #1d1d1f;
+        font-size: 11px;
+        cursor: default;
+      }
+      .save-folder-name.unset {
+        color: #aaa;
+        font-style: italic;
+      }
+      #save-filename-wrap {
+        padding: 8px 12px 4px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border-bottom: 1px solid #f2f2f7;
+      }
+      #save-filename-wrap label {
+        font-size: 11px;
+        color: #6e6e73;
+        white-space: nowrap;
+      }
+      #save-filename {
+        flex: 1;
+        padding: 4px 8px;
+        font-size: 12px;
+        border: 1px solid #d2d2d7;
+        border-radius: 5px;
+        outline: none;
+      }
+      #save-filename:focus {
+        border-color: #0071e3;
+      }
+      #file-input {
+        display: none;
+      }
+
+      /* ── メイン ── */
+      #main {
+        display: flex;
+        flex: 1;
+        overflow: hidden;
+      }
+
+      /* ── サイドバー ── */
+      #sidebar {
+        width: 300px;
+        flex-shrink: 0;
+        background: white;
+        border-right: 1px solid #d2d2d7;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .sb-title {
+        font-size: 11px;
+        font-weight: 700;
+        color: #6e6e73;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        padding: 11px 14px 6px;
+      }
+      #md-input {
+        resize: none;
+        border: none;
+        border-top: 1px solid #f2f2f7;
+        border-bottom: 1px solid #f2f2f7;
+        padding: 9px 12px;
+        font-size: 12px;
+        font-family: "SF Mono", Menlo, monospace;
+        background: #fafafa;
+        outline: none;
+        min-height: 140px;
+        max-height: 190px;
+      }
+      #md-input::placeholder {
+        color: #c7c7cc;
+      }
+      #parse-btn {
+        margin: 8px 12px;
+        padding: 7px;
+        background: #0071e3;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      #parse-btn:hover {
+        background: #0077ed;
+      }
+      #parse-result {
+        font-size: 11px;
+        padding: 0 14px 6px;
+        min-height: 18px;
+      }
+      #sidebar-bottom {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+      }
+      #element-list {
+        flex-shrink: 0;
+      }
+
+      .el-item {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 5px 12px;
+        border-bottom: 1px solid #f5f5f7;
+        font-size: 12px;
+      }
+      .el-num {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #ff3b30;
+        color: white;
+        font-weight: 700;
+        font-size: 10px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .el-label {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* 点 / 範囲 切り替えボタン */
+      .mode-toggle {
+        font-size: 10px;
+        padding: 3px 7px;
+        border-radius: 5px;
+        border: 1.5px solid #d2d2d7;
+        cursor: pointer;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+        line-height: 1.4;
+      }
+      .mode-toggle.is-point {
+        background: #f5f5f7;
+        color: #3c3c43;
+        border-color: #d2d2d7;
+      }
+      .mode-toggle.is-bracket {
+        background: #007aff;
+        color: white;
+        border-color: #007aff;
+      }
+      .mode-toggle:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+      .el-del {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: none;
+        background: #ff3b30;
+        color: white;
+        font-size: 12px;
+        line-height: 1;
+        cursor: pointer;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .el-del:hover {
+        background: #ff2d20;
+      }
+
+      /* ── 共通モーダル ── */
+      .modal-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        z-index: 200;
+        align-items: center;
+        justify-content: center;
+      }
+      .modal-overlay.open {
+        display: flex;
+      }
+      .modal-box {
+        background: white;
+        border-radius: 12px;
+        padding: 20px 24px 16px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+        max-width: 320px;
+        width: 90%;
+        font-size: 13px;
+      }
+      .modal-box h3 {
+        margin: 0 0 6px;
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .modal-box p {
+        margin: 0 0 16px;
+        color: #555;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .modal-btns {
+        display: flex;
+        gap: 8px;
+        flex-direction: column;
+      }
+      .modal-btns button {
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: none;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        text-align: left;
+      }
+      .mbtn-primary {
+        background: #007aff;
+        color: white;
+      }
+      .mbtn-primary:hover {
+        background: #0071e3;
+      }
+      .mbtn-secondary {
+        background: #f5f5f7 !important;
+        color: #3c3c43 !important;
+        border: 1.5px solid #d2d2d7 !important;
+      }
+      .mbtn-secondary:hover {
+        background: #e5e5ea !important;
+      }
+      .mbtn-cancel {
+        background: none !important;
+        color: #888 !important;
+        font-weight: 400 !important;
+        text-align: center !important;
+      }
+      .mbtn-cancel:hover {
+        color: #333 !important;
+      }
+
+      /* アノテーションセクション */
+      #ann-section {
+        border-top: 2px solid #e5e5ea;
+        flex: 1;
+      }
+      .ann-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-bottom: 1px solid #f5f5f7;
+        font-size: 12px;
+      }
+      .ann-color-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        flex-shrink: 0;
+      }
+      .ann-label {
+        flex: 1;
+        font-size: 11px;
+        color: #3c3c43;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .ann-del {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: none;
+        background: #ff3b30;
+        color: white;
+        font-size: 12px;
+        line-height: 1;
+        cursor: pointer;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .ann-del:hover {
+        background: #ff2d20;
+      }
+      .ann-hatch {
+        width: 22px;
+        height: 18px;
+        border-radius: 4px;
+        border: 1.5px solid #d2d2d7;
+        background: #f5f5f7;
+        color: #3c3c43;
+        font-size: 13px;
+        line-height: 1;
+        cursor: pointer;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .ann-hatch.active {
+        background: #ff9500;
+        border-color: #ff9500;
+        color: white;
+      }
+      .ann-hatch:hover {
+        background: #e8e8ed;
+      }
+      .ann-hatch.active:hover {
+        background: #ff9f0a;
+      }
+
+      /* ── トースト通知 ── */
+      #toast {
+        position: fixed;
+        bottom: 28px;
+        left: 50%;
+        transform: translateX(-50%) translateY(16px);
+        background: rgba(30, 30, 30, 0.88);
+        color: white;
+        padding: 9px 20px;
+        border-radius: 20px;
+        font-size: 13px;
+        font-weight: 500;
+        pointer-events: none;
+        opacity: 0;
+        transition:
+          opacity 0.2s,
+          transform 0.2s;
+        z-index: 9999;
+        white-space: nowrap;
+      }
+      #toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+      #canvas-area {
+        flex: 1;
+        overflow: auto;
+        padding: 40px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+      }
+      #stage {
+        position: relative;
+        background: #f5f5f7;
+        box-shadow: 0 4px 24px rgba(0, 0, 0, 0.15);
+        display: none;
+      }
+      #app-img {
+        position: absolute;
+        display: block;
+      }
+      #svg-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        pointer-events: none;
+      }
+
+      /* 番号バルーン */
+      .marker {
+        position: absolute;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: #ff3b30;
+        border: 2px solid white;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        color: white;
+        font-size: 10px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: grab;
+        user-select: none;
+        transform: translate(-50%, -50%);
+        z-index: 20;
+      }
+      .marker:active {
+        cursor: grabbing;
+      }
+
+      /* 点モードのターゲット */
+      .target {
+        position: absolute;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: rgba(255, 59, 48, 0.18);
+        border: 2px solid #ff3b30;
+        transform: translate(-50%, -50%);
+        cursor: grab;
+        z-index: 15;
+      }
+      .target:hover {
+        background: rgba(255, 59, 48, 0.45);
+      }
+      .target:active {
+        cursor: grabbing;
+      }
+
+      /* ブラケットハンドル (● p1/p2, ◆ tab) */
+      .br-handle {
+        position: absolute;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 2px solid white;
+        transform: translate(-50%, -50%);
+        cursor: grab;
+        z-index: 22;
+        user-select: none;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      }
+      .br-handle:active {
+        cursor: grabbing;
+      }
+      .br-handle.tab-hdl {
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        transform: translate(-50%, -50%) rotate(45deg);
+      }
+
+      /* フリーコメント */
+      .free-comment {
+        position: absolute;
+        z-index: 30;
+        width: max-content;
+        max-width: 260px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1.5px solid #333333;
+        border-radius: 6px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+        transform: translate(-50%, -50%);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .free-comment-head {
+        background: rgba(0, 0, 0, 0.07);
+        padding: 2px 5px 2px 7px;
+        font-size: 10px;
+        font-weight: 700;
+        cursor: grab;
+        user-select: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+      }
+      .free-comment-head:active {
+        cursor: grabbing;
+      }
+      .fc-size-ctrl {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        font-size: 10px;
+        font-weight: 600;
+      }
+      .fc-size-btn {
+        width: 16px;
+        height: 16px;
+        border-radius: 3px;
+        border: 1px solid rgba(0, 0, 0, 0.2);
+        background: rgba(255, 255, 255, 0.5);
+        font-size: 11px;
+        line-height: 1;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        color: #333;
+      }
+      .fc-size-btn:hover {
+        background: rgba(255, 255, 255, 0.9);
+      }
+      .fc-size-val {
+        min-width: 20px;
+        text-align: center;
+      }
+      .free-comment-del {
+        background: none;
+        border: none;
+        font-size: 13px;
+        cursor: pointer;
+        line-height: 1;
+        padding: 0 2px;
+        color: #555;
+      }
+      .free-comment-del:hover {
+        color: #c00;
+      }
+      .free-comment-body {
+        padding: 4px 8px 5px;
+        color: #1a1a1a;
+        min-height: 22px;
+        outline: none;
+        word-break: break-all;
+        white-space: pre-wrap;
+        cursor: text;
+      }
+
+      /* プレースホルダー */
+      #placeholder {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+      }
+      .start-cards {
+        display: flex;
+        gap: 16px;
+        align-items: stretch;
+      }
+      .start-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        width: 200px;
+        padding: 28px 20px;
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+        border: 2px solid transparent;
+        cursor: pointer;
+        transition:
+          border-color 0.15s,
+          box-shadow 0.15s,
+          transform 0.1s;
+        text-align: center;
+        user-select: none;
+      }
+      .start-card:hover {
+        border-color: #0071e3;
+        box-shadow: 0 4px 20px rgba(0, 113, 227, 0.18);
+        transform: translateY(-2px);
+      }
+      .start-card .card-icon {
+        font-size: 36px;
+        line-height: 1;
+      }
+      .start-card .card-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: #1d1d1f;
+      }
+      .start-card .card-desc {
+        font-size: 11px;
+        color: #6e6e73;
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="toolbar">
+      <h1>番号配置エディタ</h1>
+      <button
+        class="btn btn-gray"
+        id="new-session-btn"
+        style="display: none"
+        onclick="newSession()"
+      >
+        ↩ 新しい作業
+      </button>
+      <button
+        class="btn btn-gray"
+        id="swap-img-btn"
+        style="display: none"
+        onclick="document.getElementById('swap-img-input').click()"
+      >
+        🔄 画像差し替え
+      </button>
+      <input
+        type="file"
+        id="swap-img-input"
+        accept="image/*"
+        style="display: none"
+      />
+      <div class="sep"></div>
+      <button
+        class="btn btn-orange"
+        id="add-rect-btn"
+        disabled
+        onclick="addFreeRect()"
+      >
+        □ 範囲追加
+      </button>
+      <button
+        class="btn btn-teal"
+        id="add-comment-btn"
+        disabled
+        onclick="addFreeComment()"
+      >
+        ✎ コメント追加
+      </button>
+      <div class="sep"></div>
+      <button
+        class="btn btn-gray"
+        id="reset-btn"
+        disabled
+        onclick="resetPositions()"
+      >
+        位置リセット
+      </button>
+      <div class="save-dest-group">
+        <div class="save-dest-row">
+          <button class="btn" onclick="pickPngFolder()">PNG 📁</button>
+          <span id="png-folder-name" class="save-folder-name unset"
+            >未指定</span
+          >
+        </div>
+        <div class="save-dest-row">
+          <button class="btn" onclick="pickJsonFolder()">JSON 📁</button>
+          <span id="json-folder-name" class="save-folder-name unset"
+            >未指定</span
+          >
+        </div>
+      </div>
+      <button
+        class="btn btn-green"
+        id="export-btn"
+        disabled
+        onclick="exportPNG()"
+      >
+        💾 PNG出力 &amp; 保存
+      </button>
+      <input
+        type="file"
+        id="load-state-input"
+        accept=".json"
+        style="display: none"
+      />
+      <span class="hint"
+        >ドラッグ：バルーン / ターゲット / 範囲ハンドル　
+        追加：範囲・コメントボタンから</span
+      >
+    </div>
+
+    <!-- 画像差し替えモーダル -->
+    <div id="swap-modal-overlay" class="modal-overlay">
+      <div class="modal-box">
+        <h3>画像差し替え</h3>
+        <p>
+          番号の位置をどうしますか？<br /><span style="color: #888"
+            >（矩形・コメントはそのまま保持）</span
+          >
+        </p>
+        <div class="modal-btns">
+          <button id="swap-keep-btn" class="mbtn-primary">
+            📌 位置を保持（新増番号は初期配置）
+          </button>
+          <button id="swap-reset-btn" class="mbtn-secondary">
+            🔄 全ての位置をリセット
+          </button>
+          <button id="swap-cancel-btn" class="mbtn-cancel">キャンセル</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 削除確認モーダル -->
+    <div id="del-modal-overlay" class="modal-overlay">
+      <div class="modal-box">
+        <h3>番号を削除</h3>
+        <p id="del-modal-label">削除後の番号をどうしますか？</p>
+        <div class="modal-btns">
+          <button id="del-renumber-btn" class="mbtn-primary">
+            🔢 1から振り直す
+          </button>
+          <button id="del-keep-btn" class="mbtn-secondary">
+            ✂️ そのまま削除（番号維持）
+          </button>
+          <button id="del-cancel-btn" class="mbtn-cancel">キャンセル</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="main">
+      <div id="sidebar">
+        <div id="save-filename-wrap">
+          <label for="save-filename">ファイル名</label>
+          <input type="text" id="save-filename" placeholder="空欄で自動命名" />
+        </div>
+        <div class="sb-title">コンポーネントリスト</div>
+        <textarea
+          id="md-input"
+          placeholder="Markdownテーブルを貼り付け
+
+| No | 項目名 | UI種別 |
+|----|--------|--------|
+| 1  | タイトル | ラベル |"
+        ></textarea>
+        <button id="parse-btn" onclick="parseMD()">解析して反映</button>
+        <div id="parse-result"></div>
+        <div id="sidebar-bottom">
+          <div id="element-list"></div>
+          <div id="ann-section">
+            <div class="sb-title">アノテーション</div>
+            <div id="ann-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="canvas-area">
+        <div id="placeholder">
+          <p style="font-size: 13px; color: #6e6e73; margin-bottom: 4px">
+            始め方を選んでください
+          </p>
+          <div class="start-cards">
+            <div
+              class="start-card"
+              onclick="document.getElementById('file-input').click()"
+            >
+              <div class="card-icon">🖼️</div>
+              <div class="card-title">新規作成</div>
+              <div class="card-desc">画像を開いて<br />最初から始める</div>
+            </div>
+            <div
+              class="start-card"
+              onclick="document.getElementById('load-state-input').click()"
+            >
+              <div class="card-icon">💾</div>
+              <div class="card-title">前回の続き</div>
+              <div class="card-desc">
+                JSONを読み込んで<br />再編集を完了させる
+              </div>
+            </div>
+          </div>
+          <input
+            type="file"
+            id="file-input"
+            accept="image/*"
+            style="display: none"
+          />
+        </div>
+        <div id="stage">
+          <img id="app-img" draggable="false" />
+          <svg id="svg-overlay"></svg>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const PADDING = 110;
+      const COLORS = [
+        { stroke: "#007AFF", bg: "#007AFF" },
+        { stroke: "#34C759", bg: "#34C759" },
+        { stroke: "#FF9500", bg: "#FF9500" },
+        { stroke: "#AF52DE", bg: "#AF52DE" },
+      ];
+      const RECT_COLORS = [
+        "#FF3B30",
+        "#007AFF",
+        "#34C759",
+        "#FF9500",
+        "#AF52DE",
+        "#FF2D55",
+        "#5AC8FA",
+      ];
+
+      // ── 状態 ──────────────────────────────────────────────────
+      let ELEMENTS = [];
+      let elMode = {}; // id -> 'point' | 'bracket'
+      let elColor = {}; // id -> number
+      let markerPos = {}; // id -> {x,y}
+      let targetPos = {}; // id -> {x,y}
+      let bktP1 = {}; // id -> {x,y}
+      let bktP2 = {}; // id -> {x,y}
+      let bktOrient = {}; // id -> 'v' | 'h'
+      let imgW = 0,
+        imgH = 0;
+      let bktCounter = 0;
+      let _imgDataURL = null; // 画像のbase64データURL（保存/復元用）
+
+      // フリーアノテーション
+      let freeRects = []; // [{rid, x1,y1,x2,y2, colorIdx}]
+      let freeComments = []; // [{cid, x,y, text}]
+      let freeRectCounter = 0;
+      let freeCommentCounter = 0;
+
+      // ── Markdown パーサー ─────────────────────────────────────
+      function parseMarkdownTable(text) {
+        const result = [],
+          seen = new Set();
+        for (const line of text.split("\n")) {
+          if (!line.includes("|")) continue;
+          const cells = line
+            .split("|")
+            .map((c) => c.trim())
+            .filter((c) => c !== "");
+          if (cells.length < 2) continue;
+          const id = parseInt(cells[0]);
+          if (isNaN(id) || seen.has(id)) continue;
+          if (cells[0].includes("-") || cells[1].includes("-")) continue;
+          if (
+            ["no", "項目名", "name"].some((k) =>
+              cells[1].toLowerCase().includes(k),
+            )
+          )
+            continue;
+          seen.add(id);
+          result.push({ id, label: cells[1], type: cells[2] || "" });
+        }
+        return result.sort((a, b) => a.id - b.id);
+      }
+
+      function parseMD() {
+        const parsed = parseMarkdownTable(
+          document.getElementById("md-input").value,
+        );
+        const res = document.getElementById("parse-result");
+        if (!parsed.length) {
+          res.textContent = "要素が見つかりませんでした";
+          res.style.color = "#ff3b30";
+          return;
+        }
+        ELEMENTS = parsed;
+        res.textContent = `${ELEMENTS.length}件を解析しました`;
+        res.style.color = "#34c759";
+        renderSidebarList();
+        if (imgW > 0) {
+          computeInitialPositions();
+          buildStage();
+        }
+      }
+
+      // ── 初期位置 ──────────────────────────────────────────────
+      function computeInitialPositions() {
+        const W = imgW,
+          H = imgH,
+          P = PADDING,
+          n = ELEMENTS.length;
+        bktCounter = 0;
+        elColor = {};
+        ELEMENTS.forEach((el, i) => {
+          elMode[el.id] = "point";
+          const side = i % 2 === 0 ? "left" : "right";
+          const yi = P + ((i + 1) / (n + 1)) * H;
+          markerPos[el.id] = {
+            x: side === "left" ? P / 2 : P + W + P / 2,
+            y: yi,
+          };
+          targetPos[el.id] = { x: P + W * 0.5, y: P + ((i + 1) / (n + 1)) * H };
+        });
+      }
+
+      // ── モード切り替え（点 ↔ 範囲 の2択）────────────────────
+      function toggleMode(id) {
+        if (!imgW) return;
+        const P = PADDING,
+          W = imgW,
+          H = imgH;
+        if ((elMode[id] || "point") === "point") {
+          elMode[id] = "bracket";
+          elColor[id] = bktCounter++;
+          const tp = { ...targetPos[id] };
+          bktOrient[id] = "v";
+          bktP1[id] = { x: tp.x, y: tp.y - 70 };
+          bktP2[id] = { x: tp.x, y: tp.y + 70 };
+          const bx = tp.x - P <= P + W - tp.x ? P / 2 : P + W + P / 2;
+          markerPos[id] = { x: Math.round(bx), y: Math.round(tp.y) };
+        } else {
+          elMode[id] = "point";
+          const midX = (bktP1[id].x + bktP2[id].x) / 2;
+          const midY = (bktP1[id].y + bktP2[id].y) / 2;
+          targetPos[id] = {
+            x: Math.max(P + 10, Math.min(P + W - 10, midX)),
+            y: Math.max(P + 10, Math.min(P + H - 10, midY)),
+          };
+        }
+        buildStage();
+        renderSidebarList();
+      }
+
+      // ── サイドバー（番号リスト）──────────────────────────────
+      function renderSidebarList() {
+        const list = document.getElementById("element-list");
+        list.innerHTML = "";
+        const imgLoaded = imgW > 0;
+        ELEMENTS.forEach((el) => {
+          const isBkt = (elMode[el.id] || "point") === "bracket";
+          const div = document.createElement("div");
+          div.className = "el-item";
+          div.innerHTML = `
+      <div class="el-num">${el.id}</div>
+      <div class="el-label" title="${el.label}">${el.label}</div>
+      <button class="mode-toggle ${isBkt ? "is-bracket" : "is-point"}"
+              data-id="${el.id}" ${imgLoaded ? "" : "disabled"}>
+        ${isBkt ? "⊢&nbsp;範囲" : "●&nbsp;点"}
+      </button>
+      <button class="el-del" data-id="${el.id}" title="削除">×</button>`;
+          list.appendChild(div);
+        });
+        list.querySelectorAll(".mode-toggle").forEach((btn) => {
+          btn.addEventListener("click", () =>
+            toggleMode(parseInt(btn.dataset.id)),
+          );
+        });
+        list.querySelectorAll(".el-del").forEach((btn) => {
+          btn.addEventListener("click", () =>
+            openElDelModal(parseInt(btn.dataset.id)),
+          );
+        });
+        renderAnnList();
+      }
+
+      // ── 画像差し替え ──────────────────────────────────────────
+      // フロー：ファイル選択 → モーダルで位置方法を選択 → 適用
+      let _pendingSwapDataURL = null;
+
+      function applySwapImage(mode) {
+        document.getElementById("swap-modal-overlay").classList.remove("open");
+        if (!_pendingSwapDataURL) return;
+        _imgDataURL = _pendingSwapDataURL;
+        _pendingSwapDataURL = null;
+        const img = document.getElementById("app-img");
+        img.onload = () => {
+          const canvasArea = document.getElementById("canvas-area");
+          const availW = canvasArea.clientWidth - 80 - 2 * PADDING;
+          const availH = canvasArea.clientHeight - 80 - 2 * PADDING;
+          const scale = Math.min(
+            1,
+            availW / img.naturalWidth,
+            availH / img.naturalHeight,
+          );
+          imgW = Math.round(img.naturalWidth * scale);
+          imgH = Math.round(img.naturalHeight * scale);
+          if (mode === "reset") {
+            computeInitialPositions();
+          } else {
+            // 位置保持：新規IDのみ初期配置
+            const existingIds = new Set(Object.keys(markerPos).map(Number));
+            const W = imgW,
+              H = imgH,
+              P = PADDING,
+              n = ELEMENTS.length;
+            ELEMENTS.forEach((el, i) => {
+              if (!existingIds.has(el.id)) {
+                elMode[el.id] = "point";
+                const side = i % 2 === 0 ? "left" : "right";
+                const yi = P + ((i + 1) / (n + 1)) * H;
+                markerPos[el.id] = {
+                  x: side === "left" ? P / 2 : P + W + P / 2,
+                  y: yi,
+                };
+                targetPos[el.id] = { x: P + W * 0.5, y: yi };
+              }
+            });
+          }
+          buildStage();
+          renderSidebarList();
+        };
+        img.src = _imgDataURL;
+      }
+
+      document
+        .getElementById("swap-img-input")
+        .addEventListener("change", (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          e.target.value = "";
+          const fr = new FileReader();
+          fr.onload = (re) => {
+            _pendingSwapDataURL = re.target.result;
+            document.getElementById("swap-modal-overlay").classList.add("open");
+          };
+          fr.readAsDataURL(file);
+        });
+      document
+        .getElementById("swap-keep-btn")
+        .addEventListener("click", () => applySwapImage("keep"));
+      document
+        .getElementById("swap-reset-btn")
+        .addEventListener("click", () => applySwapImage("reset"));
+      document
+        .getElementById("swap-cancel-btn")
+        .addEventListener("click", () => {
+          _pendingSwapDataURL = null;
+          document
+            .getElementById("swap-modal-overlay")
+            .classList.remove("open");
+        });
+      document
+        .getElementById("swap-modal-overlay")
+        .addEventListener("click", (e) => {
+          if (e.target === e.currentTarget) {
+            _pendingSwapDataURL = null;
+            document
+              .getElementById("swap-modal-overlay")
+              .classList.remove("open");
+          }
+        });
+
+      // ── 保存先フォルダ ────────────────────────────────────────
+      let _pngDirHandle = null;
+      let _jsonDirHandle = null;
+
+      function getSaveFilename() {
+        const v = document.getElementById("save-filename").value.trim();
+        if (v) return v.replace(/[\/\\:*?"<>|]/g, "_");
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        return `annotated_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+      }
+
+      async function pickPngFolder() {
+        if (!window.showDirectoryPicker) {
+          alert(
+            "このブラウザはフォルダ選択に対応していません。\nChrome または Edge をお使いください。",
+          );
+          return;
+        }
+        try {
+          const opts = { mode: "readwrite" };
+          if (_pngDirHandle) opts.startIn = _pngDirHandle;
+          _pngDirHandle = await window.showDirectoryPicker(opts);
+          const el = document.getElementById("png-folder-name");
+          el.textContent = _pngDirHandle.name;
+          el.title = _pngDirHandle.name;
+          el.classList.remove("unset");
+        } catch {}
+      }
+
+      async function pickJsonFolder() {
+        if (!window.showDirectoryPicker) {
+          alert(
+            "このブラウザはフォルダ選択に対応していません。\nChrome または Edge をお使いください。",
+          );
+          return;
+        }
+        try {
+          const opts = { mode: "readwrite" };
+          if (_jsonDirHandle) opts.startIn = _jsonDirHandle;
+          _jsonDirHandle = await window.showDirectoryPicker(opts);
+          const el = document.getElementById("json-folder-name");
+          el.textContent = _jsonDirHandle.name;
+          el.title = _jsonDirHandle.name;
+          el.classList.remove("unset");
+        } catch {}
+      }
+
+      async function writeToDirHandle(dirHandle, filename, blob) {
+        const fh = await dirHandle.getFileHandle(filename, { create: true });
+        const writable = await fh.createWritable();
+        await writable.write(blob);
+        await writable.close();
+      }
+
+      let _toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(_toastTimer);
+        _toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
+      }
+
+      // ── 番号要素削除 ──────────────────────────────────────────
+      let _delTargetId = null;
+
+      function openElDelModal(id) {
+        _delTargetId = id;
+        const el = ELEMENTS.find((e) => e.id === id);
+        document.getElementById("del-modal-label").textContent =
+          `「${el ? el.label : id}」を削除後、番号をどうしますか？`;
+        document.getElementById("del-modal-overlay").classList.add("open");
+      }
+
+      function closeElDelModal() {
+        _delTargetId = null;
+        document.getElementById("del-modal-overlay").classList.remove("open");
+      }
+
+      function deleteElement(id, renumber) {
+        ELEMENTS = ELEMENTS.filter((e) => e.id !== id);
+        delete markerPos[id];
+        delete targetPos[id];
+        delete elMode[id];
+        delete elColor[id];
+        delete bktP1[id];
+        delete bktP2[id];
+        delete bktOrient[id];
+
+        if (renumber) {
+          const newMp = {},
+            newTp = {},
+            newMode = {},
+            newCol = {};
+          const newP1 = {},
+            newP2 = {},
+            newOri = {};
+          ELEMENTS.forEach((el, i) => {
+            const o = el.id,
+              n = i + 1;
+            newMp[n] = markerPos[o];
+            newTp[n] = targetPos[o];
+            newMode[n] = elMode[o];
+            newCol[n] = elColor[o];
+            newP1[n] = bktP1[o];
+            newP2[n] = bktP2[o];
+            newOri[n] = bktOrient[o];
+            el.id = n;
+          });
+          markerPos = newMp;
+          targetPos = newTp;
+          elMode = newMode;
+          elColor = newCol;
+          bktP1 = newP1;
+          bktP2 = newP2;
+          bktOrient = newOri;
+        }
+
+        buildStage();
+        renderSidebarList();
+      }
+
+      document
+        .getElementById("del-renumber-btn")
+        .addEventListener("click", () => {
+          if (_delTargetId === null) return;
+          const id = _delTargetId;
+          closeElDelModal();
+          deleteElement(id, true);
+        });
+      document.getElementById("del-keep-btn").addEventListener("click", () => {
+        if (_delTargetId === null) return;
+        const id = _delTargetId;
+        closeElDelModal();
+        deleteElement(id, false);
+      });
+      document
+        .getElementById("del-cancel-btn")
+        .addEventListener("click", closeElDelModal);
+      document
+        .getElementById("del-modal-overlay")
+        .addEventListener("click", (e) => {
+          if (e.target === e.currentTarget) closeElDelModal();
+        });
+
+      // ── アノテーションリスト ──────────────────────────────────
+      function renderAnnList() {
+        const list = document.getElementById("ann-list");
+        list.innerHTML = "";
+        freeRects.forEach((r) => {
+          const color = RECT_COLORS[r.colorIdx % RECT_COLORS.length];
+          const div = document.createElement("div");
+          div.className = "ann-item";
+          div.innerHTML = `
+      <div class="ann-color-dot" style="background:${color}"></div>
+      <span class="ann-label">矩形 ${r.rid}</span>
+      <button class="ann-hatch ${r.hatch ? "active" : ""}" data-rid="${r.rid}">╲</button>
+      <button class="ann-del" data-rid="${r.rid}">×</button>`;
+          list.appendChild(div);
+        });
+        freeComments.forEach((cm) => {
+          const preview = (cm.text || "（空）")
+            .replace(/</g, "&lt;")
+            .replace(/\n/g, " ");
+          const div = document.createElement("div");
+          div.className = "ann-item";
+          div.innerHTML = `
+      <div class="ann-color-dot" style="background:#333333;border-radius:50%;border:1px solid #999"></div>
+      <span class="ann-label" title="${preview}">${preview}</span>
+      <button class="ann-del" data-cid="${cm.cid}">×</button>`;
+          list.appendChild(div);
+        });
+        list.querySelectorAll("[data-rid]").forEach((btn) => {
+          if (btn.classList.contains("ann-hatch")) {
+            btn.addEventListener("click", () => {
+              const r = freeRects.find(
+                (x) => x.rid === Number(btn.dataset.rid),
+              );
+              if (r) {
+                r.hatch = !r.hatch;
+                updateSVG();
+                renderAnnList();
+              }
+            });
+          } else {
+            btn.addEventListener("click", () =>
+              deleteFreeRect(Number(btn.dataset.rid)),
+            );
+          }
+        });
+        list
+          .querySelectorAll("[data-cid]")
+          .forEach((btn) =>
+            btn.addEventListener("click", () =>
+              deleteFreeComment(Number(btn.dataset.cid)),
+            ),
+          );
+      }
+
+      // ── フリー矩形 ────────────────────────────────────────────
+      function addFreeRect() {
+        if (!imgW) return;
+        const P = PADDING,
+          cx = P + imgW / 2,
+          cy = P + imgH / 2;
+        freeRects.push({
+          rid: ++freeRectCounter,
+          x1: cx - 80,
+          y1: cy - 50,
+          x2: cx + 80,
+          y2: cy + 50,
+          colorIdx: freeRectCounter - 1,
+          hatch: false,
+        });
+        buildStage();
+        renderAnnList();
+      }
+      function deleteFreeRect(rid) {
+        freeRects = freeRects.filter((r) => r.rid !== rid);
+        buildStage();
+        renderAnnList();
+      }
+
+      // ── フリーコメント ────────────────────────────────────────
+      function addFreeComment() {
+        if (!imgW) return;
+        const P = PADDING,
+          cx = P + imgW / 2,
+          cy = P + imgH / 2;
+        freeComments.push({
+          cid: ++freeCommentCounter,
+          x: cx,
+          y: cy,
+          text: "コメント",
+          fontSize: 10,
+        });
+        buildStage();
+        renderAnnList();
+      }
+      function deleteFreeComment(cid) {
+        freeComments = freeComments.filter((c) => c.cid !== cid);
+        buildStage();
+        renderAnnList();
+      }
+
+      // ── ステージ構築 ──────────────────────────────────────────
+      function buildStage() {
+        if (!imgW) return;
+        const stage = document.getElementById("stage");
+        const img = document.getElementById("app-img");
+        const svg = document.getElementById("svg-overlay");
+        const P = PADDING,
+          TW = imgW + 2 * P,
+          TH = imgH + 2 * P;
+
+        stage.style.width = TW + "px";
+        stage.style.height = TH + "px";
+        img.style.cssText = `position:absolute;left:${P}px;top:${P}px;width:${imgW}px;height:${imgH}px;`;
+        svg.setAttribute("width", TW);
+        svg.setAttribute("height", TH);
+
+        stage
+          .querySelectorAll(".marker,.target,.br-handle,.free-comment")
+          .forEach((e) => e.remove());
+
+        // ── 番号要素 ──
+        ELEMENTS.forEach((el) => {
+          const id = el.id;
+          const mode = elMode[id] || "point";
+
+          const m = document.createElement("div");
+          m.className = "marker";
+          m.textContent = id;
+          m.title = el.label;
+          m.style.left = markerPos[id].x + "px";
+          m.style.top = markerPos[id].y + "px";
+          stage.appendChild(m);
+          makeDraggable(m, markerPos, id);
+
+          if (mode === "point") {
+            const t = document.createElement("div");
+            t.className = "target";
+            t.title = `${id}: ${el.label}`;
+            const tp = targetPos[id];
+            t.style.left = tp.x + "px";
+            t.style.top = tp.y + "px";
+            stage.appendChild(t);
+            makeDraggable(t, targetPos, id);
+          } else if (mode === "bracket") {
+            // ── 範囲モード ──
+            const c = COLORS[elColor[id] % COLORS.length];
+            const axis = bktOrient[id] === "h" ? "x" : "y";
+
+            const h1 = mkH(bktP1[id], c.bg, "範囲 始端");
+            stage.appendChild(h1);
+            makeDraggable(h1, bktP1, id, axis);
+
+            const h2 = mkH(bktP2[id], c.bg, "範囲 終端");
+            stage.appendChild(h2);
+            makeDraggable(h2, bktP2, id, axis);
+
+            const mid = midPoint(bktP1[id], bktP2[id]);
+            const mh = mkH(mid, c.bg, "範囲 全体移動", true);
+            stage.appendChild(mh);
+            makeDraggablePair(mh, h1, h2, bktP1, bktP2, id);
+          }
+        });
+
+        // ── フリー矩形ハンドル ──
+        freeRects.forEach((r) => {
+          const color = RECT_COLORS[r.colorIdx % RECT_COLORS.length];
+          const h1 = mkH({ x: r.x1, y: r.y1 }, color, "矩形 左上");
+          stage.appendChild(h1);
+          makeDraggableFreeRect(h1, r, "p1");
+          const h2 = mkH({ x: r.x2, y: r.y2 }, color, "矩形 右下");
+          stage.appendChild(h2);
+          makeDraggableFreeRect(h2, r, "p2");
+          const mh = mkH(
+            { x: (r.x1 + r.x2) / 2, y: (r.y1 + r.y2) / 2 },
+            color,
+            "矩形 全体移動",
+            true,
+          );
+          stage.appendChild(mh);
+          makeDraggableFreeRectCenter(mh, h1, h2, r);
+        });
+
+        // ── フリーコメント ──
+        freeComments.forEach((cm) => {
+          const box = document.createElement("div");
+          box.className = "free-comment";
+          box.style.left = cm.x + "px";
+          box.style.top = cm.y + "px";
+
+          const head = document.createElement("div");
+          head.className = "free-comment-head";
+          const lbl = document.createElement("span");
+          lbl.textContent = "コメント";
+          // フォントサイズ制御
+          const sizeCtrl = document.createElement("div");
+          sizeCtrl.className = "fc-size-ctrl";
+          const btnM = document.createElement("button");
+          btnM.className = "fc-size-btn";
+          btnM.textContent = "−";
+          const sizeVal = document.createElement("span");
+          sizeVal.className = "fc-size-val";
+          sizeVal.textContent = cm.fontSize || 10;
+          const btnP = document.createElement("button");
+          btnP.className = "fc-size-btn";
+          btnP.textContent = "+";
+          btnM.addEventListener("mousedown", (e) => e.stopPropagation());
+          btnP.addEventListener("mousedown", (e) => e.stopPropagation());
+          btnM.addEventListener("click", (e) => {
+            e.stopPropagation();
+            cm.fontSize = Math.max(6, (cm.fontSize || 10) - 1);
+            sizeVal.textContent = cm.fontSize;
+            body.style.fontSize = cm.fontSize + "px";
+          });
+          btnP.addEventListener("click", (e) => {
+            e.stopPropagation();
+            cm.fontSize = Math.min(32, (cm.fontSize || 10) + 1);
+            sizeVal.textContent = cm.fontSize;
+            body.style.fontSize = cm.fontSize + "px";
+          });
+          sizeCtrl.appendChild(btnM);
+          sizeCtrl.appendChild(sizeVal);
+          sizeCtrl.appendChild(btnP);
+          const del = document.createElement("button");
+          del.className = "free-comment-del";
+          del.textContent = "×";
+          del.addEventListener("click", (e) => {
+            e.stopPropagation();
+            deleteFreeComment(cm.cid);
+          });
+          head.appendChild(lbl);
+          head.appendChild(sizeCtrl);
+          head.appendChild(del);
+
+          const body = document.createElement("div");
+          body.className = "free-comment-body";
+          body.style.fontSize = (cm.fontSize || 10) + "px";
+          body.contentEditable = "true";
+          body.textContent = cm.text;
+          body.addEventListener("input", () => {
+            cm.text = body.textContent;
+            renderAnnList();
+          });
+          body.addEventListener("mousedown", (e) => e.stopPropagation());
+
+          box.appendChild(head);
+          box.appendChild(body);
+          stage.appendChild(box);
+          makeDraggableFreeComment(head, box, cm);
+        });
+
+        updateSVG();
+        stage.style.display = "block";
+        document.getElementById("placeholder").style.display = "none";
+        document.getElementById("reset-btn").disabled = false;
+        document.getElementById("export-btn").disabled = false;
+        document.getElementById("add-rect-btn").disabled = false;
+        document.getElementById("add-comment-btn").disabled = false;
+        document.getElementById("swap-img-btn").style.display = "";
+        document.getElementById("new-session-btn").style.display = "";
+      }
+
+      // ハンドル DOM 生成ヘルパー
+      function mkH(pos, color, title, isDiamond = false) {
+        const h = document.createElement("div");
+        h.className = "br-handle" + (isDiamond ? " tab-hdl" : "");
+        h.style.left = pos.x + "px";
+        h.style.top = pos.y + "px";
+        h.style.background = color;
+        h.title = title;
+        return h;
+      }
+
+      // ── ドラッグ共通 ──────────────────────────────────────────
+      // axis: undefined=両軸自由 / 'x'=横のみ / 'y'=縦のみ
+      function makeDraggable(el, posMap, id, axis) {
+        let sx, sy, ox, oy;
+        el.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          sx = e.clientX;
+          sy = e.clientY;
+          ox = posMap[id].x;
+          oy = posMap[id].y;
+          const move = (ev) => {
+            if (axis !== "y") posMap[id].x = ox + ev.clientX - sx;
+            if (axis !== "x") posMap[id].y = oy + ev.clientY - sy;
+            el.style.left = posMap[id].x + "px";
+            el.style.top = posMap[id].y + "px";
+            updateSVG();
+          };
+          const up = () => {
+            document.removeEventListener("mousemove", move);
+            document.removeEventListener("mouseup", up);
+          };
+          document.addEventListener("mousemove", move);
+          document.addEventListener("mouseup", up);
+        });
+      }
+
+      // p1・p2 と対応 DOM ハンドルを同時に動かす（全体移動用）
+      function makeDraggablePair(midEl, h1El, h2El, posMap1, posMap2, id) {
+        let sx, sy, ox1, oy1, ox2, oy2;
+        midEl.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          sx = e.clientX;
+          sy = e.clientY;
+          ox1 = posMap1[id].x;
+          oy1 = posMap1[id].y;
+          ox2 = posMap2[id].x;
+          oy2 = posMap2[id].y;
+          const move = (ev) => {
+            const ddx = ev.clientX - sx,
+              ddy = ev.clientY - sy;
+            posMap1[id].x = ox1 + ddx;
+            posMap1[id].y = oy1 + ddy;
+            posMap2[id].x = ox2 + ddx;
+            posMap2[id].y = oy2 + ddy;
+            h1El.style.left = posMap1[id].x + "px";
+            h1El.style.top = posMap1[id].y + "px";
+            h2El.style.left = posMap2[id].x + "px";
+            h2El.style.top = posMap2[id].y + "px";
+            const mid = midPoint(posMap1[id], posMap2[id]);
+            midEl.style.left = mid.x + "px";
+            midEl.style.top = mid.y + "px";
+            updateSVG();
+          };
+          const up = () => {
+            document.removeEventListener("mousemove", move);
+            document.removeEventListener("mouseup", up);
+          };
+          document.addEventListener("mousemove", move);
+          document.addEventListener("mouseup", up);
+        });
+      }
+
+      // ── フリー矩形コーナードラッグ ───────────────────────────
+      function makeDraggableFreeRect(el, r, corner) {
+        let sx, sy, ox, oy;
+        el.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          sx = e.clientX;
+          sy = e.clientY;
+          ox = corner === "p1" ? r.x1 : r.x2;
+          oy = corner === "p1" ? r.y1 : r.y2;
+          const move = (ev) => {
+            const nx = ox + ev.clientX - sx,
+              ny = oy + ev.clientY - sy;
+            if (corner === "p1") {
+              r.x1 = nx;
+              r.y1 = ny;
+            } else {
+              r.x2 = nx;
+              r.y2 = ny;
+            }
+            el.style.left = nx + "px";
+            el.style.top = ny + "px";
+            updateSVG();
+          };
+          const up = () => {
+            document.removeEventListener("mousemove", move);
+            document.removeEventListener("mouseup", up);
+          };
+          document.addEventListener("mousemove", move);
+          document.addEventListener("mouseup", up);
+        });
+      }
+
+      // ── フリー矩形中心ドラッグ（全体移動）───────────────────
+      function makeDraggableFreeRectCenter(midEl, h1El, h2El, r) {
+        let sx, sy, ox1, oy1, ox2, oy2;
+        midEl.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          sx = e.clientX;
+          sy = e.clientY;
+          ox1 = r.x1;
+          oy1 = r.y1;
+          ox2 = r.x2;
+          oy2 = r.y2;
+          const move = (ev) => {
+            const ddx = ev.clientX - sx,
+              ddy = ev.clientY - sy;
+            r.x1 = ox1 + ddx;
+            r.y1 = oy1 + ddy;
+            r.x2 = ox2 + ddx;
+            r.y2 = oy2 + ddy;
+            h1El.style.left = r.x1 + "px";
+            h1El.style.top = r.y1 + "px";
+            h2El.style.left = r.x2 + "px";
+            h2El.style.top = r.y2 + "px";
+            midEl.style.left = (r.x1 + r.x2) / 2 + "px";
+            midEl.style.top = (r.y1 + r.y2) / 2 + "px";
+            updateSVG();
+          };
+          const up = () => {
+            document.removeEventListener("mousemove", move);
+            document.removeEventListener("mouseup", up);
+          };
+          document.addEventListener("mousemove", move);
+          document.addEventListener("mouseup", up);
+        });
+      }
+
+      // ── フリーコメントドラッグ ───────────────────────────────
+      function makeDraggableFreeComment(dragEl, box, cm) {
+        let sx, sy, ox, oy;
+        dragEl.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          sx = e.clientX;
+          sy = e.clientY;
+          ox = cm.x;
+          oy = cm.y;
+          const move = (ev) => {
+            cm.x = ox + ev.clientX - sx;
+            cm.y = oy + ev.clientY - sy;
+            box.style.left = cm.x + "px";
+            box.style.top = cm.y + "px";
+          };
+          const up = () => {
+            document.removeEventListener("mousemove", move);
+            document.removeEventListener("mouseup", up);
+          };
+          document.addEventListener("mousemove", move);
+          document.addEventListener("mouseup", up);
+        });
+      }
+
+      // ── 範囲ラインパス ────────────────────────────────────────
+      function rangePath(p1, p2) {
+        const dx = p2.x - p1.x,
+          dy = p2.y - p1.y;
+        const isV = Math.abs(dy) >= Math.abs(dx);
+        const cap = 7;
+        if (isV) {
+          return `M ${p1.x - cap},${p1.y} L ${p1.x + cap},${p1.y}
+            M ${p1.x},${p1.y} L ${p2.x},${p2.y}
+            M ${p2.x - cap},${p2.y} L ${p2.x + cap},${p2.y}`;
+        } else {
+          return `M ${p1.x},${p1.y - cap} L ${p1.x},${p1.y + cap}
+            M ${p1.x},${p1.y} L ${p2.x},${p2.y}
+            M ${p2.x},${p2.y - cap} L ${p2.x},${p2.y + cap}`;
+        }
+      }
+
+      function midPoint(p1, p2) {
+        return { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+      }
+
+      // ── SVG 更新 ──────────────────────────────────────────────
+      function updateSVG() {
+        const svg = document.getElementById("svg-overlay");
+        svg.innerHTML = `<defs>
+    <marker id="arr-red"    markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#FF3B30"/></marker>
+    <marker id="arr-blue"   markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#007AFF"/></marker>
+    <marker id="arr-green"  markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#34C759"/></marker>
+    <marker id="arr-orange" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#FF9500"/></marker>
+    <marker id="arr-purple" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#AF52DE"/></marker>
+  </defs>`;
+
+        ELEMENTS.forEach((el) => {
+          const id = el.id;
+          const mp = markerPos[id];
+          const tp = targetPos[id];
+          if (!mp || !tp) return;
+          const mode = elMode[id] || "point";
+
+          if (mode === "point") {
+            addSVGLine(svg, mp.x, mp.y, tp.x, tp.y, "#FF3B30", 1.5, "arr-red");
+          } else {
+            const BRACKET_COLOR = "#007AFF";
+            const mid = midPoint(bktP1[id], bktP2[id]);
+            const path = document.createElementNS(
+              "http://www.w3.org/2000/svg",
+              "path",
+            );
+            path.setAttribute("d", rangePath(bktP1[id], bktP2[id]));
+            path.setAttribute("fill", "none");
+            path.setAttribute("stroke", BRACKET_COLOR);
+            path.setAttribute("stroke-width", "1.5");
+            path.setAttribute("stroke-linecap", "round");
+            path.setAttribute("opacity", "0.75");
+            svg.appendChild(path);
+            addSVGLine(
+              svg,
+              mp.x,
+              mp.y,
+              mid.x,
+              mid.y,
+              BRACKET_COLOR,
+              1.5,
+              "arr-blue",
+            );
+          }
+        });
+
+        // フリー矩形
+        freeRects.forEach((r, ri) => {
+          const color = RECT_COLORS[r.colorIdx % RECT_COLORS.length];
+          const rx = Math.min(r.x1, r.x2),
+            ry = Math.min(r.y1, r.y2);
+          const rw = Math.abs(r.x2 - r.x1),
+            rh = Math.abs(r.y2 - r.y1);
+
+          if (r.hatch) {
+            // 背景色 + 上から斜線オーバーレイ
+            const re = document.createElementNS(
+              "http://www.w3.org/2000/svg",
+              "rect",
+            );
+            re.setAttribute("x", rx);
+            re.setAttribute("y", ry);
+            re.setAttribute("width", rw);
+            re.setAttribute("height", rh);
+            re.setAttribute("fill", color + "22");
+            re.setAttribute("stroke", color);
+            re.setAttribute("stroke-width", "2");
+            re.setAttribute("rx", "3");
+            re.setAttribute("opacity", "0.85");
+            svg.appendChild(re);
+            // 斜線パターン
+            const pid = `hatch-${r.rid}`;
+            let defs = svg.querySelector("defs");
+            const pat = document.createElementNS(
+              "http://www.w3.org/2000/svg",
+              "pattern",
+            );
+            pat.setAttribute("id", pid);
+            pat.setAttribute("patternUnits", "userSpaceOnUse");
+            pat.setAttribute("width", "10");
+            pat.setAttribute("height", "10");
+            pat.setAttribute("patternTransform", "rotate(45)");
+            const pline = document.createElementNS(
+              "http://www.w3.org/2000/svg",
+              "line",
+            );
+            pline.setAttribute("x1", "0");
+            pline.setAttribute("y1", "0");
+            pline.setAttribute("x2", "0");
+            pline.setAttribute("y2", "10");
+            pline.setAttribute("stroke", color);
+            pline.setAttribute("stroke-width", "1.5");
+            pline.setAttribute("stroke-opacity", "0.45");
+            pat.appendChild(pline);
+            defs.appendChild(pat);
+            const overlay = document.createElementNS(
+              "http://www.w3.org/2000/svg",
+              "rect",
+            );
+            overlay.setAttribute("x", rx);
+            overlay.setAttribute("y", ry);
+            overlay.setAttribute("width", rw);
+            overlay.setAttribute("height", rh);
+            overlay.setAttribute("fill", `url(#${pid})`);
+            overlay.setAttribute("rx", "3");
+            svg.appendChild(overlay);
+          } else {
+            const re = document.createElementNS(
+              "http://www.w3.org/2000/svg",
+              "rect",
+            );
+            re.setAttribute("x", rx);
+            re.setAttribute("y", ry);
+            re.setAttribute("width", rw);
+            re.setAttribute("height", rh);
+            re.setAttribute("fill", color + "22");
+            re.setAttribute("stroke", color);
+            re.setAttribute("stroke-width", "2");
+            re.setAttribute("rx", "3");
+            re.setAttribute("opacity", "0.85");
+            svg.appendChild(re);
+          }
+        });
+      }
+
+      function addSVGLine(svg, x1, y1, x2, y2, color, width, markerId) {
+        const line = document.createElementNS(
+          "http://www.w3.org/2000/svg",
+          "line",
+        );
+        line.setAttribute("x1", x1);
+        line.setAttribute("y1", y1);
+        line.setAttribute("x2", x2);
+        line.setAttribute("y2", y2);
+        line.setAttribute("stroke", color);
+        line.setAttribute("stroke-width", width);
+        line.setAttribute("marker-end", `url(#${markerId})`);
+        svg.appendChild(line);
+      }
+
+      // ── PNG 出力 ──────────────────────────────────────────────
+      function exportPNG() {
+        const srcImg = document.getElementById("app-img");
+        const natW = srcImg.naturalWidth;
+        const natH = srcImg.naturalHeight;
+        const scale = natW / imgW;
+
+        const P = Math.round(PADDING * scale);
+        const TW = natW + 2 * P;
+        const TH = natH + 2 * P;
+
+        const cvs = document.createElement("canvas");
+        cvs.width = TW;
+        cvs.height = TH;
+        const ctx = cvs.getContext("2d");
+        const sc = (v) => v * scale;
+
+        ctx.fillStyle = "#f5f5f7";
+        ctx.fillRect(0, 0, TW, TH);
+        ctx.drawImage(srcImg, P, P, natW, natH);
+
+        // フリー矩形
+        freeRects.forEach((r) => {
+          const color = RECT_COLORS[r.colorIdx % RECT_COLORS.length];
+          const rx = Math.min(sc(r.x1), sc(r.x2)),
+            ry = Math.min(sc(r.y1), sc(r.y2));
+          const rw = Math.abs(sc(r.x2) - sc(r.x1)),
+            rh = Math.abs(sc(r.y2) - sc(r.y1));
+          ctx.save();
+          ctx.globalAlpha = 0.85;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2 * scale;
+          // 塩落とし
+          if (r.hatch) {
+            // 背景色
+            ctx.fillStyle = color + "33";
+            ctx.beginPath();
+            ctx.roundRect(rx, ry, rw, rh, 3 * scale);
+            ctx.fill();
+            ctx.stroke();
+            // 斜線オーバーレイ
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(rx, ry, rw, rh, 3 * scale);
+            ctx.clip();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.5 * scale;
+            ctx.globalAlpha = 0.45;
+            const step = 12 * scale;
+            const diag = rw + rh;
+            for (let d = -diag; d < diag; d += step) {
+              ctx.beginPath();
+              ctx.moveTo(rx + d, ry);
+              ctx.lineTo(rx + d + rh, ry + rh);
+              ctx.stroke();
+            }
+            ctx.restore();
+          } else {
+            ctx.fillStyle = color + "33";
+            ctx.beginPath();
+            ctx.roundRect(rx, ry, rw, rh, 3 * scale);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+
+        // 番号要素の矢印・範囲線
+        ELEMENTS.forEach((el) => {
+          const id = el.id;
+          const mp = markerPos[id],
+            tp = targetPos[id];
+          if (!mp || !tp) return;
+          const mode = elMode[id] || "point";
+          const smp = { x: sc(mp.x), y: sc(mp.y) };
+          const stp = { x: sc(tp.x), y: sc(tp.y) };
+
+          if (mode === "bracket") {
+            const BRACKET_COLOR = "#007AFF";
+            const sp1 = { x: sc(bktP1[id].x), y: sc(bktP1[id].y) };
+            const sp2 = { x: sc(bktP2[id].x), y: sc(bktP2[id].y) };
+            const mid = midPoint(sp1, sp2);
+            ctx.save();
+            ctx.globalAlpha = 0.75;
+            ctx.strokeStyle = BRACKET_COLOR;
+            ctx.lineWidth = 1.5 * scale;
+            ctx.lineCap = "round";
+            ctx.stroke(new Path2D(rangePath(sp1, sp2)));
+            ctx.restore();
+            drawArrow(
+              ctx,
+              smp.x,
+              smp.y,
+              mid.x,
+              mid.y,
+              BRACKET_COLOR,
+              1.5 * scale,
+            );
+          } else {
+            drawArrow(ctx, smp.x, smp.y, stp.x, stp.y, "#FF3B30", 1.5 * scale);
+          }
+        });
+
+        // 番号バルーン
+        ELEMENTS.forEach((el) => {
+          const mp = markerPos[el.id];
+          if (!mp) return;
+          const sx = sc(mp.x),
+            sy = sc(mp.y),
+            r = 13 * scale;
+          ctx.beginPath();
+          ctx.arc(sx, sy, r + 2 * scale, 0, Math.PI * 2);
+          ctx.fillStyle = "white";
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.fillStyle = "#FF3B30";
+          ctx.fill();
+          ctx.fillStyle = "white";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font = `bold ${12 * scale}px -apple-system,sans-serif`;
+          ctx.fillText(String(el.id), sx, sy);
+        });
+
+        // フリーコメント
+        freeComments.forEach((cm) => {
+          if (!cm.text) return;
+          const sx = sc(cm.x),
+            sy = sc(cm.y);
+          const fSize = (cm.fontSize || 10) * scale;
+          const padX = 8 * scale,
+            padY = 5 * scale,
+            lh = fSize * 1.5;
+          ctx.font = `${fSize}px -apple-system,BlinkMacSystemFont,sans-serif`;
+          const lines = cm.text.split("\n");
+          const maxW = Math.max(...lines.map((l) => ctx.measureText(l).width));
+          const bw = maxW + padX * 2;
+          const bh = (lines.length - 1) * lh + fSize + padY * 2;
+          ctx.save();
+          ctx.shadowColor = "rgba(0,0,0,.25)";
+          ctx.shadowBlur = 3 * scale;
+          ctx.shadowOffsetY = 1.5 * scale;
+          ctx.fillStyle = "rgba(255,255,255,0)";
+          ctx.strokeStyle = "#333333";
+          ctx.lineWidth = 1.5 * scale;
+          ctx.beginPath();
+          ctx.roundRect(sx - bw / 2, sy - bh / 2, bw, bh, 4 * scale);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = "#1a1a1a";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.font = `${fSize}px -apple-system,BlinkMacSystemFont,sans-serif`;
+          lines.forEach((line, i) =>
+            ctx.fillText(line, sx, sy - bh / 2 + padY + i * lh),
+          );
+        });
+
+        cvs.toBlob(async (pngBlob) => {
+          const base = getSaveFilename();
+          if (_pngDirHandle) {
+            await writeToDirHandle(_pngDirHandle, base + ".png", pngBlob).catch(
+              () => {},
+            );
+          } else {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(pngBlob);
+            a.download = base + ".png";
+            a.click();
+          }
+          await saveState();
+          showToast(`✅ 保存完了：${getSaveFilename()}`);
+        }, "image/png");
+      }
+
+      function drawArrow(ctx, x1, y1, x2, y2, color, lw) {
+        const dx = x2 - x1,
+          dy = y2 - y1;
+        if (Math.hypot(dx, dy) < 1) return;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+        const a = Math.atan2(dy, dx);
+        const tip = (9 * lw) / 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(
+          x2 - tip * Math.cos(a - Math.PI / 6),
+          y2 - tip * Math.sin(a - Math.PI / 6),
+        );
+        ctx.lineTo(
+          x2 - tip * Math.cos(a + Math.PI / 6),
+          y2 - tip * Math.sin(a + Math.PI / 6),
+        );
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+
+      // ── リセット ──────────────────────────────────────────────
+      function resetPositions() {
+        if (!imgW || !ELEMENTS.length) return;
+        computeInitialPositions();
+        buildStage();
+        renderSidebarList();
+      }
+
+      // ── 新しい作業開始 ────────────────────────────────────────
+      function newSession() {
+        // 状態変数をリセット（フォルダ設定は維持）
+        ELEMENTS = [];
+        [
+          elMode,
+          elColor,
+          markerPos,
+          targetPos,
+          bktP1,
+          bktP2,
+          bktOrient,
+        ].forEach((obj) => Object.keys(obj).forEach((k) => delete obj[k]));
+        imgW = 0;
+        imgH = 0;
+        bktCounter = 0;
+        _imgDataURL = null;
+        freeRects = [];
+        freeComments = [];
+        freeRectCounter = 0;
+        freeCommentCounter = 0;
+
+        // MD入力・解析結果クリア
+        document.getElementById("md-input").value = "";
+        document.getElementById("parse-result").textContent = "";
+        document.getElementById("element-list").innerHTML = "";
+        document.getElementById("ann-list").innerHTML = "";
+        document.getElementById("save-filename").value = "";
+
+        // ステージをリセット
+        const stage = document.getElementById("stage");
+        stage.style.display = "none";
+        stage.style.width = "";
+        stage.style.height = "";
+        stage.innerHTML =
+          '<img id="app-img" draggable="false" /><svg id="svg-overlay"></svg>';
+        document.getElementById("placeholder").style.display = "";
+
+        // ツールバーボタンを無効化
+        document.getElementById("reset-btn").disabled = true;
+        document.getElementById("export-btn").disabled = true;
+        document.getElementById("add-rect-btn").disabled = true;
+        document.getElementById("add-comment-btn").disabled = true;
+        document.getElementById("swap-img-btn").style.display = "none";
+        document.getElementById("new-session-btn").style.display = "none";
+      }
+
+      // ── 状態保存 ──────────────────────────────────────────────
+      async function saveState() {
+        if (!_imgDataURL) {
+          alert("画像が読み込まれていません");
+          return;
+        }
+        const state = {
+          version: 1,
+          imgDataURL: _imgDataURL,
+          imgW,
+          imgH,
+          mdText: document.getElementById("md-input").value,
+          ELEMENTS,
+          markerPos,
+          targetPos,
+          elMode,
+          elColor,
+          bktP1,
+          bktP2,
+          bktOrient,
+          bktCounter,
+          freeRects,
+          freeRectCounter,
+          freeComments,
+          freeCommentCounter,
+        };
+        const blob = new Blob([JSON.stringify(state)], {
+          type: "application/json",
+        });
+        const base = getSaveFilename();
+        if (_jsonDirHandle) {
+          await writeToDirHandle(_jsonDirHandle, base + ".json", blob).catch(
+            () => {},
+          );
+        } else {
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = base + ".json";
+          a.click();
+        }
+      }
+
+      // ── 状態復元 ──────────────────────────────────────────────
+      document
+        .getElementById("load-state-input")
+        .addEventListener("change", (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          e.target.value = "";
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            let state;
+            try {
+              state = JSON.parse(ev.target.result);
+            } catch {
+              alert("ファイルの読み込みに失敗しました");
+              return;
+            }
+
+            // Markdown テキスト復元
+            if (state.mdText !== undefined) {
+              document.getElementById("md-input").value = state.mdText;
+            }
+
+            // 状態変数復元
+            ELEMENTS = state.ELEMENTS || [];
+            markerPos = state.markerPos || {};
+            targetPos = state.targetPos || {};
+            elMode = state.elMode || {};
+            elColor = state.elColor || {};
+            bktP1 = state.bktP1 || {};
+            bktP2 = state.bktP2 || {};
+            bktOrient = state.bktOrient || {};
+            bktCounter = state.bktCounter || 0;
+            freeRects = state.freeRects || [];
+            freeRectCounter = state.freeRectCounter || 0;
+            freeComments = state.freeComments || [];
+            freeCommentCounter = state.freeCommentCounter || 0;
+
+            // 画像復元してステージ再構築
+            const img = document.getElementById("app-img");
+            _imgDataURL = state.imgDataURL;
+            img.onload = () => {
+              imgW = state.imgW || Math.round(img.naturalWidth);
+              imgH = state.imgH || Math.round(img.naturalHeight);
+              buildStage();
+              renderSidebarList();
+              const res = document.getElementById("parse-result");
+              res.textContent = `復元完了：${ELEMENTS.length}件`;
+              res.style.color = "#34c759";
+            };
+            img.src = state.imgDataURL;
+          };
+          reader.readAsText(file);
+        });
+
+      // ── 画像読み込み ──────────────────────────────────────────
+      document.getElementById("file-input").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const fileReader = new FileReader();
+        fileReader.onload = (re) => {
+          _imgDataURL = re.target.result;
+          const img = document.getElementById("app-img");
+          img.onload = () => {
+            const canvasArea = document.getElementById("canvas-area");
+            const availW = canvasArea.clientWidth - 80 - 2 * PADDING;
+            const availH = canvasArea.clientHeight - 80 - 2 * PADDING;
+            const scale = Math.min(
+              1,
+              availW / img.naturalWidth,
+              availH / img.naturalHeight,
+            );
+            imgW = Math.round(img.naturalWidth * scale);
+            imgH = Math.round(img.naturalHeight * scale);
+            if (ELEMENTS.length > 0) computeInitialPositions();
+            buildStage();
+            renderSidebarList();
+          };
+          img.src = _imgDataURL;
+        };
+        fileReader.readAsDataURL(file);
+      });
+    </script>
+    <div id="toast"></div>
+  </body>
+</html>
